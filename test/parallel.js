@@ -407,4 +407,83 @@ describe('parallel', () => {
             done();
         }, maxTime);
     });
+
+    it('parallel error omits the failed result and snapshots results', (done) => {
+        var tasks = [
+            (callback) => callback(null, 'one'),
+            (callback) => callback(new Error('boom'), 'failed'),
+            (callback) => setTimeout(() => callback(null, 'three'), 20)
+        ];
+        var captured;
+
+        async.parallel(tasks, (err, results) => {
+            expect(err.message).to.equal('boom');
+            captured = results;
+            expect(results).to.eql(['one']);
+            expect(Object.prototype.hasOwnProperty.call(results, 1)).to.equal(false);
+
+            setTimeout(() => {
+                expect(captured).to.eql(['one']);
+                expect(Object.prototype.hasOwnProperty.call(captured, 2)).to.equal(false);
+                done();
+            }, 30);
+        });
+    });
+
+    it('parallel distinguishes failed slots from successful undefined results', (done) => {
+        var tasks = [
+            (callback) => callback(null),
+            (callback) => callback(new Error('boom'))
+        ];
+
+        async.parallel(tasks, (err, results) => {
+            expect(err.message).to.equal('boom');
+            expect(Object.prototype.hasOwnProperty.call(results, 0)).to.equal(true);
+            expect(results[0]).to.equal(undefined);
+            expect(Object.prototype.hasOwnProperty.call(results, 1)).to.equal(false);
+            done();
+        });
+    });
+
+    it('parallel limit error snapshots results while tasks are still running', (done) => {
+        var tasks = [
+            (callback) => callback(null, 'one'),
+            (callback) => setTimeout(() => callback(new Error('boom'), 'failed'), 10),
+            (callback) => setTimeout(() => callback(null, 'three'), 40)
+        ];
+        var captured;
+
+        async.parallelLimit(tasks, 2, (err, results) => {
+            expect(err.message).to.equal('boom');
+            captured = results;
+            expect(results).to.eql(['one']);
+            expect(Object.prototype.hasOwnProperty.call(results, 1)).to.equal(false);
+
+            setTimeout(() => {
+                expect(captured).to.eql(['one']);
+                expect(Object.prototype.hasOwnProperty.call(captured, 2)).to.equal(false);
+                done();
+            }, 60);
+        });
+    });
+
+    it('parallel object error omits the failed result and snapshots results', (done) => {
+        var tasks = {
+            one: (callback) => callback(null, 1),
+            two: (callback) => setTimeout(() => callback(new Error('boom'), 2), 10),
+            three: (callback) => setTimeout(() => callback(null, 3), 30)
+        };
+        var captured;
+
+        async.parallel(tasks, (err, results) => {
+            expect(err.message).to.equal('boom');
+            captured = results;
+            expect(results).to.eql({one: 1});
+
+            setTimeout(() => {
+                expect(captured).to.eql({one: 1});
+                done();
+            }, 40);
+        });
+    });
 });

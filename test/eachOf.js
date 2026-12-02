@@ -510,4 +510,21 @@ describe("eachOf", () => {
         }, 20);
     });
 
+    it('eachOfLimit reports how many tasks are still running on error', (done) => {
+        var _eachOfLimit = require('../lib/internal/eachOfLimit').default;
+        var started = 0;
+
+        _eachOfLimit(2)([1, 2, 3], (value, key, callback) => {
+            started += 1;
+            setTimeout(() => {
+                callback(value === 1 ? 'fail' : null);
+            }, value === 1 ? 5 : 20);
+        }, (err, running) => {
+            expect(err).to.equal('fail');
+            expect(running).to.equal(1);
+            expect(started).to.equal(2);
+            setTimeout(done, 30);
+        });
+    });
+
 });
